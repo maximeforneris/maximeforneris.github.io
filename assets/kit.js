@@ -509,38 +509,160 @@ window.addEventListener("message",function(e){
            || "sans-identifiant";
   }
 
+  /* --- le depot sur le Nuage (15 decembre 2026, « utiliser l'app Nuage de l'Education
+     nationale ») : « nuage: » de SITE.md pose une balise meta nommee depot sur la page
+     (content : le lien, data-nom : la classe), un par lien de depot du Nuage
+     (apps.education.fr, partage « demande de fichier », envoi seul). Une fois le fichier
+     produit, un bouton ouvre la page de depot dans un autre onglet ; l'eleve y choisit son
+     fichier. La page n'envoie toujours rien elle-meme.
+     L'IDENTIFIANT (16 decembre 2026, « un identifiant par eleve comme dans la methode
+     Rocchietta ») : avec un lien, l'eleve donne son numero dans la liste de la classe et les
+     deux premieres lettres de son nom et de son prenom ; la page compose CAP_07_RO_FL. Le
+     fichier porte aussi la page (bilan-cap-07-ro-fl-cours-j9.txt) : un dossier de classe
+     recoit les bilans de toutes les seances sans qu'ils s'ecrasent. Sans balise, rien ne
+     change : identifiant libre, bilan-<identifiant>.txt. --- */
+  var depots=[].map.call(document.querySelectorAll('meta[name="depot"]'),function(m){
+    var nom=(m.getAttribute("data-nom")||"").trim();
+    return {url:(m.getAttribute("content")||"").trim(),nom:nom,
+            code:nom.replace(/[^A-Za-z0-9]/g,"").toUpperCase()};
+  }).filter(function(d){return /^https:\/\/\S+$/.test(d.url);});
+  function deuxLettres(s){
+    s=String(s||""); if(s.normalize)s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    return s.replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase();
+  }
+  var codePage=depots.length?nettoie(location.pathname.split("/").slice(-2).join("-").replace(/\.html?$/i,"")):"";
+  function nomFichier(id){return "bilan-"+nettoie(id)+(codePage?"-"+codePage:"")+".txt";}
+  /* L'IDENTIFIANT RETENU (16 decembre 2026, sur le modele du site de M. Rocchietta) : le dernier identifiant
+     compose sur l'appareil, sous la cle eleve-v1, la meme que les evaluations notees (meme adresse,
+     forneris.fr) : classe, numero, deux lettres du nom et du prenom. Il remplit les cases s'il est de la
+     classe de la page ; oublie a la fin de l'annee scolaire (1er aout). */
+  var CLE_ELEVE="eleve-v1";
+  function anneeScolaire(ms){var d=new Date(ms);return d.getMonth()>=7?d.getFullYear():d.getFullYear()-1;}
+  function lireEleve(){try{var e=JSON.parse(localStorage.getItem(CLE_ELEVE)||"null");
+    return e&&anneeScolaire(e.quand||0)===anneeScolaire(Date.now())?e:null;}catch(x){return null;}}
+  function ecrireEleve(e){try{e.quand=Date.now();localStorage.setItem(CLE_ELEVE,JSON.stringify(e));}catch(x){}}
+
   /* --- l'interface --- */
   bl.appendChild(E("p",{"class":"remise-quoi"},
-    "Tapez l’<b>identifiant donné en classe</b>, puis produisez le fichier. "+
+    (depots.length?"Indiquez <b>votre numéro dans la liste de la classe</b> et les deux premières lettres "+
+      "de votre nom et de votre prénom, puis produisez le fichier. ":
+      "Tapez l’<b>identifiant donné en classe</b>, puis produisez le fichier. ")+
     "Il se fabrique <b>dans votre navigateur</b> : rien n’est envoyé, rien n’est "+
-    "enregistré. Le fichier part dans vos téléchargements, et c’est vous qui le remettez."));
+    "enregistré. Le fichier part dans vos téléchargements, "+
+    (depots.length?"puis vous le déposez sur le Nuage.":"et c’est vous qui le remettez.")));
   var ligne=E("div",{"class":"saisie"});
   var ident=E("input",{type:"text",autocomplete:"off","aria-label":"Identifiant",
     placeholder:"identifiant donné en classe"});
   var bouton=E("button",{type:"button","class":"btn"},"Produire mon fichier");
   var dit=E("p",{"class":"verdict"},"");
-  ligne.appendChild(ident);ligne.appendChild(bouton);
+  var idClasse=null, idNum=null, idNom=null, idPre=null, idVoir=null, boutonsClasse=[];
+  function idCompose(){
+    if(!idNum)return ident.value.trim();
+    var n=String(idNum.value||"").replace(/\D/g,""), a=deuxLettres(idNom.value), b=deuxLettres(idPre.value);
+    if(!idClasse||!n||+n<1||a.length<2||b.length<2)return "";
+    return idClasse.code+"_"+("0"+(+n)).slice(-2)+"_"+a+"_"+b;
+  }
+  function majId(){
+    boutonsClasse.forEach(function(x){
+      var oui=x[1]===idClasse; x[0].setAttribute("aria-pressed",oui?"true":"false");
+      x[0].className="btn"+(oui?"":" btn-clair");
+    });
+    var id=idCompose(); idVoir.innerHTML="";
+    idVoir.appendChild(document.createTextNode("Mon identifiant : "));
+    var v=document.createElement(id?"b":"i"); v.textContent=id||"à compléter"; idVoir.appendChild(v);
+  }
+  if(depots.length){
+    idClasse=depots.length===1?depots[0]:null;
+    var champ=function(lib,ph,num){
+      var c=E("input",{type:"text",autocomplete:"off",maxlength:"2",spellcheck:"false","class":"id-court",
+        "aria-label":lib,placeholder:ph});
+      if(num)c.setAttribute("inputmode","numeric"); else c.setAttribute("autocapitalize","characters");
+      c.addEventListener("input",majId); return c;
+    };
+    idNum=champ("Mon numéro dans la liste de la classe","07",true);
+    idNom=champ("Les deux premières lettres de mon nom","RO");
+    idPre=champ("Les deux premières lettres de mon prénom","FL");
+    var choix;
+    if(depots.length>1){
+      choix=E("span",{"class":"id-classes",role:"group","aria-label":"Ma classe"});
+      depots.forEach(function(d){
+        var b=E("button",{type:"button","class":"btn btn-clair","aria-pressed":"false"});
+        b.textContent=d.nom||d.code;
+        b.addEventListener("click",function(){idClasse=d;majId();});
+        boutonsClasse.push([b,d]); choix.appendChild(b);
+      });
+    }else{ choix=E("b",{}); choix.textContent=depots[0].nom||depots[0].code; }
+    var ligneId=function(lib,c){var l=E("div",{"class":"id-ligne"});
+      var s=E("span",{"class":"id-lib"}); s.textContent=lib; l.appendChild(s); l.appendChild(c); return l;};
+    var form=E("div",{"class":"id-eleve"});
+    form.appendChild(ligneId("Ma classe",choix));
+    form.appendChild(ligneId("Mon numéro dans la liste",idNum));
+    form.appendChild(ligneId("Les 2 premières lettres de mon nom",idNom));
+    form.appendChild(ligneId("Les 2 premières lettres de mon prénom",idPre));
+    idVoir=E("p",{"class":"id-voir","aria-live":"polite"}); form.appendChild(idVoir);
+    var r=lireEleve(), sienne=null;
+    if(r)depots.forEach(function(d){if(d.code===r.cla)sienne=d;});
+    if(sienne){
+      idClasse=sienne; idNum.value=r.num||""; idNom.value=r.nom||""; idPre.value=r.pre||"";
+      var retenu=E("p",{"class":"id-retenu"});
+      retenu.textContent="Rempli d’après le dernier fichier produit sur cet appareil. Si ce n’est pas vous, corrigez les cases.";
+      form.appendChild(retenu);
+    }
+    bl.appendChild(form); majId();
+    ligne.appendChild(bouton);
+  }else{ ligne.appendChild(ident);ligne.appendChild(bouton); }
   bl.appendChild(ligne);bl.appendChild(dit);
+  var depot=null, depotFichier=null;
+  if(depots.length){
+    depot=E("div",{"class":"depot",hidden:"hidden"});
+    var phrase=E("p",{"class":"remise-quoi"});
+    phrase.appendChild(document.createTextNode("Touchez le bouton"+
+      " : la page de dépôt du Nuage de l’Éducation nationale s’ouvre dans un autre onglet. "+
+      "Choisissez-y, dans vos téléchargements, le fichier "));
+    depotFichier=E("b",{});
+    phrase.appendChild(depotFichier);
+    phrase.appendChild(document.createTextNode(", envoyez-le, puis revenez ici."));
+    depot.appendChild(phrase);
+    var rang=E("div",{"class":"saisie"});
+    depots.forEach(function(d){
+      var a=E("a",{"class":"btn",href:d.url,target:"_blank",rel:"noopener"});
+      a.textContent="Déposer mon fichier sur le Nuage";
+      d.lien=a; rang.appendChild(a);
+    });
+    depot.appendChild(rang);
+    bl.appendChild(depot);
+  }
 
   bouton.addEventListener("click",function(){
-    var id=ident.value.trim();
-    if(!id){dit.className="verdict";dit.textContent="Tapez d’abord votre identifiant.";
-      ident.focus();return;}
-    var texte=fabriquer(id);
+    var id=idCompose();
+    if(!id){dit.className="verdict";
+      dit.textContent=!idNum?"Tapez d’abord votre identifiant.":!idClasse?"Touchez d’abord le bouton de votre classe.":
+        "Complétez votre numéro dans la liste, puis les deux premières lettres de votre nom et de votre prénom.";
+      (idNum||ident).focus();return;}
+    var texte=fabriquer(id), fichier=nomFichier(id);
     try{
       var b=new Blob([texte],{type:"text/plain;charset=utf-8"});
-      var u=URL.createObjectURL(b), a=E("a",{href:u,download:"bilan-"+nettoie(id)+".txt"});
+      var u=URL.createObjectURL(b), a=E("a",{href:u,download:fichier});
       document.body.appendChild(a);a.click();
       document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u);},2000);
       dit.className="verdict juste";
-      dit.textContent="Fichier produit : bilan-"+nettoie(id)+".txt";
+      dit.textContent="Fichier produit : "+fichier;
+      if(idNum&&idClasse)ecrireEleve({cla:idClasse.code,num:String(+idNum.value.replace(/\D/g,"")),
+        nom:deuxLettres(idNom.value),pre:deuxLettres(idPre.value)});
+      if(depot){
+        depotFichier.textContent=fichier;
+        depots.forEach(function(d){d.lien.hidden=d!==idClasse;});
+        depot.hidden=false;
+      }
     }catch(e){
       dit.className="verdict faux";
       dit.textContent="Le navigateur a refusé le téléchargement. Recopiez vos réponses à la main.";
     }
   });
-  ident.addEventListener("keydown",function(ev){
-    if(ev.key==="Enter"){ev.preventDefault();bouton.click();}
+  [ident,idNum,idNom,idPre].forEach(function(c){
+    if(c)c.addEventListener("keydown",function(ev){
+      if(ev.key==="Enter"){ev.preventDefault();bouton.click();}
+    });
   });
 });
 

@@ -507,6 +507,29 @@ input[type=range]::-moz-range-thumb{
 .remise .saisie{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .remise .saisie input{flex:1 1 220px;min-width:0}
 .remise .verdict:empty{display:none}
+.remise button.btn{font-family:"Bricolage Grotesque",sans-serif;font-size:14px;font-weight:600;min-height:44px;
+  cursor:pointer;color:var(--fond);background:var(--vert);border:1px solid var(--vert);border-radius:var(--r);padding:9px 16px}
+.remise button.btn:hover{filter:brightness(1.08)}
+.remise .verdict{font-size:14.5px}
+/* le depot sur le Nuage (15 decembre 2026) : montre une fois le fichier produit */
+.remise .depot{margin-top:14px;padding-top:12px;border-top:1px solid var(--trait2)}
+.remise .depot[hidden]{display:none}
+.remise .depot .remise-quoi{overflow-wrap:anywhere}
+.remise .depot .btn{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;
+  font-family:"Bricolage Grotesque",sans-serif;font-size:14px;font-weight:600;
+  color:var(--fond);background:var(--vert);border:1px solid var(--vert);border-radius:var(--r);padding:9px 16px}
+.remise .depot .btn:hover{filter:brightness(1.08)}
+.remise .depot .btn[hidden]{display:none}
+/* l'identifiant de la classe (16 decembre 2026) : numero dans la liste, deux lettres du nom, deux du prenom */
+.remise .id-eleve{display:grid;gap:8px;margin:0 0 12px}
+.remise .id-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:14.5px}
+.remise .id-lib{flex:0 0 15.5em;max-width:100%;color:var(--encre2)}
+.remise .id-classes{display:flex;flex-wrap:wrap;gap:8px}
+.remise button.btn.btn-clair{background:transparent;color:var(--encre);border:1px solid var(--trait2)}
+.remise input.id-court{width:4.2em;min-height:44px;font-size:17px;text-align:center;text-transform:uppercase;letter-spacing:.08em}
+.remise .id-voir{margin:2px 0 0;font-size:14.5px}
+.remise .id-retenu{margin:0;font-size:13.5px;color:var(--encre2)}
+.remise .id-voir b{font-family:ui-monospace,Consolas,monospace;font-size:16px;letter-spacing:.04em}
 @media print{.remise{display:none}}
 
 .serie{margin:22px 0;max-width:660px;background:var(--carte);
